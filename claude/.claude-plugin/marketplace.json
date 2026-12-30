@@ -1,0 +1,5 @@
+{
+  "name": "ember",
+  "owner": { "name": "Ember" },
+  "plugins": [{ "name": "ember-limits", "source": "./ember-limits", "description": "Plan limits and session memory for the Ember Touch Bar app." }]
+}

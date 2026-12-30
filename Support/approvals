@@ -1,0 +1,85 @@
+#!/usr/bin/python3 -I
+"""Turns Touch ID approvals on or off:  approvals on | off | status
+
+Adds or removes one PermissionRequest hook in ~/.claude/settings.json. Saves a copy first, and
+changes no other setting. The file is written again with its own indentation, so short lists may
+take more lines."""
+import json, os, re, shlex, shutil, sys, tempfile, time
+
+HOME = os.path.expanduser("~")
+FILE = os.path.realpath(os.path.join(HOME, ".claude", "settings.json"))     # follows a dotfiles link
+HELPER = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "MacOS", "EmberAsk"))
+
+def ours(hook):
+    return isinstance(hook, dict) and str(hook.get("command", "")).strip("'\"").endswith("/EmberAsk")
+
+def stop(why):
+    sys.exit(f"{why} Nothing was changed.")
+
+def load():
+    if not os.path.exists(FILE): return "", {}
+    with open(FILE, encoding="utf-8") as f: text = f.read()
+    try: data = json.loads(text) if text.strip() else {}
+    except ValueError: stop("~/.claude/settings.json is not valid JSON, so it is not safe to edit.")
+    if not isinstance(data, dict) or not isinstance(data.get("hooks", {}), dict) or not isinstance(data.get("hooks", {}).get("PermissionRequest", []), list):
+        stop("~/.claude/settings.json is not laid out as expected.")
+    return text, data
+
+def groups(data): return data.get("hooks", {}).get("PermissionRequest", [])
+def is_on(data): return any(ours(h) for g in groups(data) if isinstance(g, dict) for h in g.get("hooks", []))
+
+def without(data):
+    kept = []
+    for g in groups(data):
+        if isinstance(g, dict) and any(ours(h) for h in g.get("hooks", [])):
+            g = {**g, "hooks": [h for h in g["hooks"] if not ours(h)]}
+            if not g["hooks"]: continue
+        kept.append(g)
+    if kept: data["hooks"]["PermissionRequest"] = kept
+    else:
+        data["hooks"].pop("PermissionRequest", None)
+        if not data["hooks"]: del data["hooks"]
+
+def save(text, data):
+    os.makedirs(os.path.dirname(FILE), exist_ok=True)
+    mode = 0o600
+    if text:
+        mode = os.stat(FILE).st_mode & 0o777
+        # Beside the link, not the file it leads to: a copy can hold keys, and must not end up in a dotfiles repository.
+        copy = base = os.path.join(HOME, ".claude", f"settings.json.before-ember-{time.strftime('%Y%m%d-%H%M%S')}"); n = 1
+        while os.path.exists(copy): n += 1; copy = f"{base}-{n}"            # never over an earlier copy
+        shutil.copy2(FILE, copy); print(f"Saved a copy: {copy}")
+    pad = re.search(r"^([ \t]+)\S", text, re.M)
+    out = json.dumps(data, indent=pad.group(1) if pad else 2, ensure_ascii=False) + ("" if text and not text.endswith("\n") else "\n")
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(FILE), prefix=".settings-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f: f.write(out)
+        os.chmod(tmp, mode)
+        if (open(FILE, encoding="utf-8").read() if os.path.exists(FILE) else "") != text:
+            stop("Claude Code's settings changed just now. Try again.")
+        os.replace(tmp, FILE)
+    except BaseException:
+        os.unlink(tmp); raise
+
+def main():
+    want = sys.argv[1] if len(sys.argv) == 2 else ""
+    if want not in ("on", "off", "status"): sys.exit(__doc__)
+    text, data = load()
+    if want == "status": print("on" if is_on(data) else "off"); return
+    if want == "off":
+        if is_on(data): without(data); save(text, data)
+        print("Touch ID approvals are off."); return
+    if not os.access(HELPER, os.X_OK): stop("Could not find EmberAsk inside Ember.app.")
+    # A copy in a project folder could be swapped by whatever works in that folder, so it may not approve.
+    if not HELPER.startswith((os.path.realpath(HOME) + "/Applications/", "/Applications/")):
+        stop("Approvals only work from the installed app. Run install.sh, then turn them on there.")
+    if is_on(data): without(data)
+    home = os.path.realpath(HOME)
+    short = "~" + HELPER[len(home):] if HELPER.startswith(home + "/") else HELPER
+    command = short if re.fullmatch(r"[\w~./-]+", short) else shlex.quote(HELPER)
+    data.setdefault("hooks", {}).setdefault("PermissionRequest", []).append(
+        {"matcher": "Bash", "hooks": [{"type": "command", "command": command, "timeout": 600}]})
+    save(text, data)
+    print("Touch ID approvals are on. Claude sessions that are already open may need a restart.")
+
+main()

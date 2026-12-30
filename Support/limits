@@ -1,0 +1,37 @@
+#!/bin/zsh
+# Connects plan limits to Ember, or disconnects them:   limits on | off
+#
+# Only Claude Code knows your plan limits. This adds one small plugin to it, "ember-limits", with
+# Claude Code's own plugin commands. The plugin saves the percentages for Ember to read.
+[[ -d $HOME ]] || { echo "No home folder is set."; exit 1; }
+HOME_DIR=~/Library/Application\ Support/Ember
+FROM=${0:A:h}/claude; [[ -d $FROM ]] || FROM=${0:A:h}/../claude          # inside the app, or in the repository
+export PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$HOME/.claude/local"
+CLAUDE=$(command -v claude)
+# nvm, volta, bun and others put it where only your own shell knows. Its folder may hold the node it needs.
+if [[ -z $CLAUDE && -x $SHELL ]]; then
+  CLAUDE=$(perl -e 'alarm 10; exec @ARGV' "$SHELL" -lic 'command -v claude' </dev/null 2>/dev/null | grep '^/' | tail -1)
+  [[ -x $CLAUDE ]] && PATH="$PATH:${CLAUDE:h}" || CLAUDE=
+fi
+# People who only use the desktop app have Claude Code inside its folder. Take the newest.
+if [[ -z $CLAUDE ]]; then
+  FOUND=(~/Library/Application\ Support/Claude/claude-code/**/claude.app/Contents/MacOS/claude(N.xom)); CLAUDE=$FOUND[1]
+fi
+[[ -n $CLAUDE ]] || { echo "Could not find the claude command.$([[ $2 == --installing ]] || echo " If it works in your terminal, run ./install.sh there.")"; exit 1; }
+
+case $1 in
+on)
+  mkdir -p ~/Library/Application\ Support; [[ -d $HOME_DIR ]] || mkdir -m 700 "$HOME_DIR"
+  rm -rf "$HOME_DIR/claude"; ditto "$FROM" "$HOME_DIR/claude" || { echo "Ember is missing a file. Install it again."; exit 1; }
+  SAID=$("$CLAUDE" plugin marketplace add "$HOME_DIR/claude" 2>&1 && "$CLAUDE" plugin install ember-limits@ember 2>&1) || {
+    echo "Claude Code did not add the plugin: ${SAID##*$'\n'}"; exit 1; } ;;
+off)
+  "$CLAUDE" plugin uninstall ember-limits@ember >/dev/null 2>&1
+  "$CLAUDE" plugin marketplace remove ember >/dev/null 2>&1
+  if grep -qs 'ember-limits@ember' ~/.claude/settings.json ~/.claude/plugins/installed_plugins.json; then
+    echo "Claude Code still has the plugin."; exit 1
+  fi
+  rm -rf "$HOME_DIR/claude" ;;
+*) echo "Use: limits on | off"; exit 2 ;;
+esac
+exit 0
