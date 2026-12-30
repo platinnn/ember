@@ -4,7 +4,7 @@
 
 [![Build](../../actions/workflows/build.yml/badge.svg)](../../actions/workflows/build.yml)
 
-![Ember on the Touch Bar: a session at work, sparks as one finishes, Claude asking to run a command, then the session list and the volume slider](docs/demo.gif)
+<img src="docs/ember.webp" width="800" alt="A MacBook Pro in the dark. The mascot walks along the token chart as sparks fly, the strip turns blue to say Checkout redesign needs your OK, brightness slides down and up, then the whole keyboard.">
 
 You start Claude on something, switch to another window, and then wonder: is it done? Is it stuck
 waiting for me? Will my limit last until tonight? Ember answers all three on the strip above your
@@ -25,6 +25,8 @@ git clone https://github.com/platinnn/ember.git && cd ember && ./install.sh
 [Which Macs](#which-macs) · [Install](#install) · [Settings](#settings) · [Touch ID](#approving-with-touch-id) · [Privacy](#what-it-reads-and-changes) · [Security](SECURITY.md) · [Design](DESIGN.md)
 
 ## What is on the strip
+
+![Ember on the Touch Bar: a session at work, sparks as one finishes, Claude asking to run a command, then the session list and the volume slider](docs/demo.gif)
 
 - **The mascot.** He types while Claude works, sweats when tokens burn fast, waves when Claude
   needs you and walks along the chart when he has time. When a session finishes he cheers and
@@ -151,3 +153,7 @@ timings from [transitions.dev](https://transitions.dev). Neither is involved in 
 
 [MIT](LICENSE). Ember is an independent project. It is not made, endorsed or supported by Anthropic
 or Apple. Claude is a trademark of Anthropic. Touch Bar, Touch ID and MacBook Pro are trademarks of Apple.
+
+The video at the top is a 3D render, and what the strip shows in it was recorded from Ember. It uses
+[Macbook Pro 13 inch 2020](https://sketchfab.com/3d-models/macbook-pro-13-inch-2020-efab224280fd4c3993c808107f7c0b38)
+by timblewee, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), with new keys, materials and light.
